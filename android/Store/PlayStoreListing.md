@@ -112,7 +112,8 @@ The graphics go on the same page:
 - App icon: `icon-512.png`, 512 x 512.
 - Feature graphic: `feature-graphic.png`, 1024 x 500.
 - Phone screenshots: the eight frames, 1080 x 1920, in the order of their numbers.
-- The tablet screenshots and the video are left empty. They're optional.
+- 7-inch and 10-inch tablet screenshots: the eight tablet frames, 1620 x 2880, in the order of their numbers.
+- The video is left empty. It's optional.
 
 `android/Store/graphics.py` makes the first two and `android/Store/screenshots.py` the frames.
 
