@@ -903,7 +903,7 @@ public class WheelVolume extends WheelImage {
             // the drawing has the gates with the clock from its top, which is against the longitude
             var start = -91.75 - Position.GATE_DEGREES * (i + 1);
             var middle = start + Position.GATE_DEGREES / 2.0;
-            var part = planets.containsKey(gate) ? planets.get(gate) + " wheel.gates" : "wheel.gates";
+            var part = WheelImage.exploreGate(planets, gate);
             var on = lit.containsKey(gate);
             // a gate that's lit stands out of the others, in the wash of its color that the drawing gives it
             var depth = on ? 0.034 : 0.012;

@@ -402,6 +402,13 @@ public class WheelImage extends HdImage {
         return keys;
     }
 
+    /**
+     * What a tap on a gate of the wheel opens: the planets in it, or the gate itself when it has none.
+     */
+    static String exploreGate(Map<Integer, String> explorePlanets, int gate) {
+        return (explorePlanets.containsKey(gate) ? explorePlanets.get(gate) : "gate." + gate) + " wheel.gates";
+    }
+
     private static void drawGates(Template t, List<ActivatedGates> activations, Map<Integer, String> explorePlanets) {
         var line_angle = 360.0 / (64.0 * 6.0);
         for (var i = 0; i < 64; ++i) {
@@ -414,7 +421,7 @@ public class WheelImage extends HdImage {
             var on_wheel = activations.getFirst().isGateActivated(gate_number);
             t.setValue("gate-class-iching", on_wheel ? "gate-on" : "gate-off");
             t.setValue("gate", gate_number);
-            t.setValue("gate-explore", explorePlanets.containsKey(gate_number) ? explorePlanets.get(gate_number) + " wheel.gates" : "wheel.gates");
+            t.setValue("gate-explore", exploreGate(explorePlanets, gate_number));
             if (on_wheel) {
                 t.setValue("background-class", "gate-on-" + gate.color().id_);
                 t.appendBlock("gate-backgrounds", "gate-background");

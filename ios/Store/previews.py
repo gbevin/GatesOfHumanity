@@ -82,7 +82,9 @@ const tap = async (target, quick = false) => {
 const part = name => found([...document.querySelectorAll('#svg-image svg [data-explore]')].find(each => each.dataset.explore.startsWith(name)));
 // the channel that's drawn highest of those the page describes: the card that a tap opens
 // covers the lower half of the chart, and what was tapped should stay in view above it
-const highest = () => [...document.querySelectorAll('#explore details[data-part^="channel."]')].map(each => part(each.dataset.part))
+// a defined channel, not one with a single gate
+const highest = () => [...document.querySelectorAll('#explore details[data-part^="channel."]')]
+    .filter(each => !each.querySelector('.explore-value').textContent.endsWith(' only')).map(each => part(each.dataset.part))
     .sort((one, other) => one.getBoundingClientRect().bottom - other.getBoundingClientRect().bottom)[0];
 // a finger that flicks what scrolls, which goes on a little after it lets go: in the app a page
 // scrolls inside the window

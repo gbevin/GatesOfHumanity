@@ -33,7 +33,16 @@ public class WheelExplore extends WheelImage {
     private static final DateTimeFormatter SENTENCE_FORMAT = DateTimeFormatter.ofPattern("E, MMMM d, yyyy 'at' h:mm a z", Locale.ENGLISH);
 
     // a row of planets below the wheel, of the transits when its planets are there for everyone
-    private record Row(List<Position> positions, int number, String name, List<String> introductions, boolean transit) {
+    // the person is 1 or 2 in a connection, 0 for the transits and a birth chart
+    private record Row(List<Position> positions, int number, int person, String name, String side, List<String> introductions, boolean transit) {
+        String label() {
+            return person == 0 ? side : name + ", " + side;
+        }
+
+        // a planet of the row within a sentence
+        String planet(Planet planet) {
+            return "the " + (transit ? "transit" : side) + " " + planetName(planet);
+        }
     }
 
     // the image that's loaded with the panel explains errors
@@ -60,11 +69,12 @@ public class WheelExplore extends WheelImage {
             case BIRTH -> {
                 var birth = charts.first();
                 fixings_ = activations(charts);
-                addRow(birth.personality().positions(), 1, "Personality", List.of("about.planets", "about.planets.personality"));
-                addRow(birth.design().positions(), 2, "Design", List.of("about.planets.design"));
+                addRow(birth.personality().positions(), 1, 0, null, "Personality", List.of("about.planets", "about.planets.personality"));
+                addRow(birth.design().positions(), 2, 0, null, "Design", List.of("about.planets.design"));
                 chartSection(t, "");
-                birthSections(t, birth, 1, 2, Set.of(), List.of());
+                birthSections(t, birth, 1, 2, Set.of(), Set.of(), List.of());
                 birthTimeSection(t);
+                openSections(t);
             }
             case BIRTH_TRANSIT -> {
                 // the wheel only draws the transits once the birth chart is known
@@ -75,14 +85,15 @@ public class WheelExplore extends WheelImage {
                 var birth = charts.second();
                 fixings_ = activations(charts);
                 addTransitRow(transit.personality().positions());
-                addRow(birth.personality().positions(), 3, "Personality", List.of("about.planets.personality"));
-                addRow(birth.design().positions(), 4, "Design", List.of("about.planets.design"));
+                addRow(birth.personality().positions(), 3, 0, null, "Personality", List.of("about.planets.personality"));
+                addRow(birth.design().positions(), 4, 0, null, "Design", List.of("about.planets.design"));
                 chartSection(t, ".birth_transit");
                 var completed = Analysis.completedByTransits(transit, List.of(birth));
-                birthSections(t, birth, 3, 4, Analysis.definedCentersWithTransits(transit, List.of(birth)), completed);
+                birthSections(t, birth, 3, 4, Analysis.definedCentersWithTransits(transit, List.of(birth)), Analysis.definedCenters(Analysis.gates(transit)), completed);
                 completedSection(t, completed, "Completed channels", "about.transits.birth");
                 upcomingSection(t, birth);
                 cyclesSection(t);
+                openSections(t);
             }
             case CONNECTION_TRANSIT -> {
                 // the wheel only draws the transits once both birth charts are known
@@ -96,16 +107,20 @@ public class WheelExplore extends WheelImage {
                 var first_name = firstPerson();
                 var second_name = secondPerson();
                 addTransitRow(transit.personality().positions());
-                addRow(first.personality().positions(), 3, first_name + ", Personality", List.of("about.planets.personality"));
-                addRow(first.design().positions(), 4, first_name + ", Design", List.of("about.planets.design"));
-                addRow(second.personality().positions(), 5, second_name + ", Personality", List.of("about.planets.personality"));
-                addRow(second.design().positions(), 6, second_name + ", Design", List.of("about.planets.design"));
+                addRow(first.personality().positions(), 3, 1, first_name, "Personality", List.of("about.planets.personality"));
+                addRow(first.design().positions(), 4, 1, first_name, "Design", List.of("about.planets.design"));
+                addRow(second.personality().positions(), 5, 2, second_name, "Personality", List.of("about.planets.personality"));
+                addRow(second.design().positions(), 6, 2, second_name, "Design", List.of("about.planets.design"));
                 chartSection(t, ".connection_transit");
                 personSection(t, "person.1", first_name, first);
                 personSection(t, "person.2", second_name, second);
                 var completed = Analysis.completedByTransits(transit, List.of(first, second));
-                connectionSection(t, Connection.of(first, second), Analysis.definedCentersWithTransits(transit, List.of(first, second)), completed, first_name, second_name);
+                var connection = Connection.of(first, second);
+                var with_transits = Analysis.definedCentersWithTransits(transit, List.of(first, second));
+                connectionSection(t, connection, with_transits, completed, first_name, second_name);
                 completedSection(t, completed, "Completed for two people", "about.transits.connection");
+                connectionCentersSection(t, first, second, connection, with_transits, Analysis.definedCenters(Analysis.gates(transit)), first_name);
+                openSections(t);
             }
             case TRANSIT -> {
                 var transit = charts.first();
@@ -116,30 +131,34 @@ public class WheelExplore extends WheelImage {
                 startSection(t);
                 item(t, "centers", "Defined centers", centerNames(Analysis.definedCenters(gates)), more(LearnTopic.TRANSITS, "Defined centers"), "about.transits", "about.transits.centers");
                 endSection(t, "Transits", "about.transits");
+                transitCentersSection(t, Analysis.definedCenters(gates));
                 channelsSection(t, Analysis.definedChannels(gates), 0, "about.channels.transit");
+                openSections(t);
             }
             case CONNECTION -> {
                 var first = charts.first();
                 var second = charts.second();
                 fixings_ = activations(charts);
                 var first_name = firstPerson();
-                addRow(first.personality().positions(), 1, first_name + ", Personality", List.of("about.planets", "about.planets.personality"));
-                addRow(first.design().positions(), 2, first_name + ", Design", List.of("about.planets.design"));
+                addRow(first.personality().positions(), 1, 1, first_name, "Personality", List.of("about.planets", "about.planets.personality"));
+                addRow(first.design().positions(), 2, 1, first_name, "Design", List.of("about.planets.design"));
                 chartSection(t, ".connection");
                 personSection(t, "person.1", first_name, first);
                 if (second != null) {
                     var second_name = secondPerson();
-                    addRow(second.personality().positions(), 3, second_name + ", Personality", List.of("about.planets.personality"));
-                    addRow(second.design().positions(), 4, second_name + ", Design", List.of("about.planets.design"));
+                    addRow(second.personality().positions(), 3, 2, second_name, "Personality", List.of("about.planets.personality"));
+                    addRow(second.design().positions(), 4, 2, second_name, "Design", List.of("about.planets.design"));
                     personSection(t, "person.2", second_name, second);
-                    connectionSection(t, Connection.of(first, second), null, List.of(), first_name, second_name);
+                    var connection = Connection.of(first, second);
+                    connectionSection(t, connection, null, List.of(), first_name, second_name);
+                    connectionCentersSection(t, first, second, connection, null, Set.of(), first_name);
                 } else {
                     var analysis = Analysis.of(first);
-                    startSection(t);
-                    item(t, "centers", "Defined centers", centerNames(analysis.definedCenters()), more(LearnTopic.CENTERS, null), "about.centers");
-                    endSection(t, "Centers", "about.centers");
+                    // the body graph is the first person's alone until the second is known
+                    centersSection(t, analysis.definedCenters(), Set.of(), Set.of(), true);
                     channelsSection(t, analysis.definedChannels(), 0, "about.channels");
                 }
+                openSections(t);
             }
         }
         // last, once every item that relates to the planets is in the panel
@@ -164,7 +183,8 @@ public class WheelExplore extends WheelImage {
     }
 
     // the transits can define open centers, which the body graph shows defined
-    private void birthSections(Template t, RaveChart chart, int personalityRow, int designRow, Set<Center> withTransits, List<Analysis.NamedChannel> completed) {
+    private void birthSections(Template t, RaveChart chart, int personalityRow, int designRow, Set<Center> withTransits, Set<Center> byTransits,
+                               List<Analysis.NamedChannel> completed) {
         var analysis = Analysis.of(chart);
         var type = analysis.type();
         var profile = analysis.profile();
@@ -178,17 +198,7 @@ public class WheelExplore extends WheelImage {
         item(t, "cross", List.of(activation(personalityRow, Planet.SUN), activation(personalityRow, Planet.EARTH), activation(designRow, Planet.SUN), activation(designRow, Planet.EARTH)), "Incarnation Cross", cross.title(), more(LearnTopic.PROFILES, cross.angle().label_), "about.cross", "angle." + cross.angle().name());
         endSection(t, "Overview", "about.overview");
 
-        startSection(t);
-        for (var center : Center.values()) {
-            var defined = analysis.definedCenters().contains(center);
-            var key = "center." + center.name() + (defined ? ".defined" : ".open");
-            if (!defined && withTransits.contains(center)) {
-                item(t, centerPart(center), centerRelated(center), centerName(center), "Defined now", more(LearnTopic.TRANSITS, "Completed channels"), "about.transits.center", key);
-            } else {
-                item(t, centerPart(center), centerRelated(center), centerName(center), defined ? "Defined" : "Open", more(LearnTopic.CENTERS, centerName(center)), key);
-            }
-        }
-        endSection(t, "Centers", "about.centers");
+        centersSection(t, analysis.definedCenters(), withTransits, byTransits, false);
 
         channelsSection(t, analysis.definedChannels(), completed.size(), "about.channels");
 
@@ -220,6 +230,221 @@ public class WheelExplore extends WheelImage {
             channelItem(t, channel, "");
         }
         endSection(t, "Channels", introduction);
+    }
+
+    // the centers of one person, the birth chart's own, or the ones the transits define for now
+    // the transits can define a center on their own, or complete a channel with the gates of the birth chart
+    private void centersSection(Template t, Set<Center> defined, Set<Center> withTransits, Set<Center> byTransits, boolean summed) {
+        startSection(t);
+        if (summed) {
+            item(t, "centers", "Defined centers", centerNames(defined), more(LearnTopic.CENTERS, null), "about.centers");
+        }
+        for (var center : Center.values()) {
+            var is_defined = defined.contains(center);
+            var key = "center." + center.name() + (is_defined ? ".defined" : ".open");
+            if (!is_defined && byTransits.contains(center)) {
+                centerItem(t, center, "Defined now", more(LearnTopic.CENTERS, centerName(center)),
+                    "The birth chart has the " + centerName(center) + " open, and the transits define it on their own for as long as they last.",
+                    Descriptions.of("center." + center.name() + ".transit.defined"), Descriptions.of(key));
+            } else if (!is_defined && withTransits.contains(center)) {
+                centerItem(t, center, "Defined now", more(LearnTopic.TRANSITS, "Completed channels"), Descriptions.of("about.transits.center"), Descriptions.of(key));
+            } else {
+                centerItem(t, center, is_defined ? "Defined" : "Open", more(LearnTopic.CENTERS, centerName(center)), Descriptions.of(key));
+            }
+        }
+        endSection(t, "Centers", "about.centers");
+    }
+
+    // the centers that the planets of a moment define for everyone
+    private void transitCentersSection(Template t, Set<Center> defined) {
+        startSection(t);
+        for (var center : Center.values()) {
+            var is_defined = defined.contains(center);
+            centerItem(t, center, is_defined ? "Defined" : "Open", more(LearnTopic.CENTERS, centerName(center)),
+                Descriptions.of("center." + center.name() + ".transit" + (is_defined ? ".defined" : ".open")));
+        }
+        endSection(t, "Centers", "about.transits.centers");
+    }
+
+    // the centers of two people, who each have them defined or open, and can define them together or with the transits,
+    // which can define a center on their own or complete a channel with the gates of the people
+    private void connectionCentersSection(Template t, RaveChart first, RaveChart second, Connection connection, Set<Center> withTransits, Set<Center> byTransits,
+                                          String firstName) {
+        var first_defined = Analysis.of(first).definedCenters();
+        var second_defined = Analysis.of(second).definedCenters();
+        var neither = "Neither " + called(1, false) + " nor " + called(2, false) + " has the ";
+        startSection(t);
+        for (var center : Center.values()) {
+            var name = centerName(center);
+            var by_first = first_defined.contains(center);
+            var by_second = second_defined.contains(center);
+            String value;
+            String said;
+            var key = "center." + center.name() + ".connection.defined";
+            if (by_first && by_second) {
+                value = "Defined by both";
+                said = called(1, true) + " and " + called(2, false) + " both have the " + name + " defined, so neither takes in the energy of the other there.";
+            } else if (by_first || by_second) {
+                var owner = by_first ? 1 : 2;
+                var other = by_first ? 2 : 1;
+                value = "Defined by " + (by_first ? firstName : secondPerson());
+                said = called(owner, true) + " has the " + name + " defined and " + called(other, false) + " has it open, so " + called(other, false) +
+                       " takes in and amplifies the energy of " + called(owner, false) + " there while they're together.";
+            } else if (connection.definedCenters().contains(center)) {
+                value = "Defined together";
+                said = neither + name + " defined alone, but together they complete a channel that defines it.";
+            } else if (withTransits != null && byTransits.contains(center)) {
+                // the energy that the transits bring on their own is the one they bring everyone
+                value = "Defined now";
+                said = neither + name + " defined, alone or together, but the transits define it on their own for as long as they last.";
+                key = "center." + center.name() + ".transit.defined";
+            } else if (withTransits != null && withTransits.contains(center)) {
+                // like a center that the transits define with the gates of a birth chart, it's open in the connection itself
+                value = "Defined now";
+                said = neither + name + " defined, alone or together, but the planets of the moment complete a channel with their gates that defines it for as long as the transits last.";
+                key = "center." + center.name() + ".connection.open";
+            } else {
+                value = "Open";
+                said = neither + name + " defined, and they don't define it together.";
+                key = "center." + center.name() + ".connection.open";
+            }
+            centerItem(t, center, value, more(LearnTopic.CENTERS, name), said, Descriptions.of(key));
+        }
+        endSection(t, "Centers", withTransits == null ? "about.connection.centers" : "about.transits.connection.centers");
+    }
+
+    // a center as the body graph shows it, with the channels that define it and the gates activated in it
+    private void centerItem(Template t, Center center, String value, More more, String... texts) {
+        t.setValue("paragraphs", "");
+        for (var text : texts) {
+            paragraph(t, text);
+        }
+        var channels = drawnChannels().stream().filter(channel -> Analysis.centers(channel).contains(center)).map(WheelExplore::channelName).toList();
+        var gates = drawnGates().stream().filter(gate -> Analysis.center(gate) == center).sorted().map(this::activated).toList();
+        var said = new ArrayList<String>();
+        if (!channels.isEmpty()) {
+            said.add("It's defined by the " + (channels.size() == 1 ? "channel" : "channels") + " of " + listed(channels) + ".");
+        }
+        if (gates.isEmpty()) {
+            said.add("None of its gates are activated.");
+        } else {
+            said.addAll(gates);
+            if (channels.isEmpty()) {
+                said.add(gates.size() == 1 ? "It doesn't complete a channel." : "None of them complete a channel.");
+            }
+        }
+        paragraph(t, String.join(" ", said));
+        ExplorePanel.more(t, more);
+        addItem(t, centerPart(center), centerRelated(center), centerName(center), value);
+    }
+
+    // the channels with one gate activated, and the gates that aren't, which the body graph and the wheel show without color
+    private void openSections(Template t) {
+        var gates = drawnGates();
+        startSection(t);
+        var hanging = 0;
+        for (var channel : Analysis.allChannels()) {
+            var has1 = gates.contains(channel.gate1());
+            var has2 = gates.contains(channel.gate2());
+            if (has1 == has2) {
+                continue;
+            }
+            var gate = has1 ? channel.gate1() : channel.gate2();
+            var missing = has1 ? channel.gate2() : channel.gate1();
+            t.setValue("paragraphs", "");
+            paragraph(t, activated(gate) + " Gate " + missing + ", " + GateNames.of(missing).name() + ", isn't activated, so the channel isn't defined.");
+            paragraph(t, connects(channel));
+            paragraph(t, Descriptions.of("channel." + channel.key()));
+            var circuit = Circuit.of(channel);
+            labeled(t, "Circuit", Descriptions.of("circuit." + circuit.name()));
+            ExplorePanel.more(t, more(LearnTopic.CHANNELS, channel.toString()));
+            ExplorePanel.more(t, More.of(context_, site, LearnTopic.CHANNELS, circuit.label_, circuit.label_ + " in Learn"));
+            var related = new ArrayList<String>();
+            Analysis.centers(channel).forEach(center -> related.add(centerPart(center)));
+            related.addAll(planetsIn(gate));
+            addItem(t, channelPart(channel), related, channel.toString(), "Gate " + gate + " only");
+            ++hanging;
+        }
+        if (hanging > 0) {
+            endSection(t, "Channels with one gate", "about.channels.hanging");
+        }
+
+        startSection(t);
+        var open = 0;
+        for (var gate = 1; gate <= 64; ++gate) {
+            if (gates.contains(gate)) {
+                continue;
+            }
+            t.setValue("paragraphs", "");
+            // Chiron is drawn in the gates too, but it doesn't activate them
+            paragraph(t, "No planet of this chart activates gate " + gate + (planetsIn(gate).isEmpty() ? "." : ". Chiron is in it, but Chiron doesn't activate gates."));
+            gateParagraphs(t, gate);
+            ExplorePanel.more(t, more(LearnTopic.GATES, gateTitle(gate)));
+            var related = new ArrayList<>(gateRelated(gate));
+            addItem(t, "gate." + gate, related, gateTitle(gate), "Not activated");
+            ++open;
+        }
+        if (open > 0) {
+            endSection(t, "Gates that aren't activated", "about.gates.open");
+        }
+    }
+
+    // the gates that the planets of every row activate, as the body graph shows them, Chiron doesn't activate gates
+    private Set<Integer> drawnGates() {
+        var gates = new TreeSet<Integer>();
+        for (var row : rows_) {
+            row.positions().stream().filter(position -> position.planet() != Planet.CHIRON).forEach(position -> gates.add(position.gateNumber()));
+        }
+        return gates;
+    }
+
+    private List<Analysis.NamedChannel> drawnChannels() {
+        return Analysis.definedChannels(drawnGates());
+    }
+
+    // a gate and the planets that activate it, in the order of the rows, with each person named once, and not at all when the chart has only one
+    private String activated(int gate) {
+        var people = rows_.stream().mapToInt(Row::person).max().orElse(0);
+        var by_person = new LinkedHashMap<Integer, List<String>>();
+        var names = new HashMap<Integer, String>();
+        for (var row : rows_) {
+            // by the row's person rather than their name, which both people can have
+            var who = people < 2 ? 0 : row.person();
+            row.positions().stream().filter(position -> position.gateNumber() == gate && position.planet() != Planet.CHIRON)
+                .sorted(Comparator.comparing(Position::planet))
+                .forEach(position -> by_person.computeIfAbsent(who, _ -> new ArrayList<>()).add(row.planet(position.planet())));
+            if (who != 0) {
+                names.put(who, called(who, false));
+            }
+        }
+        var groups = by_person.entrySet().stream().map(entry -> listed(entry.getValue()) + (entry.getKey() == 0 ? "" : " of " + names.get(entry.getKey()))).toList();
+        // "by the Sun and the Moon, and by ..." keeps the groups apart when the one before the last has several planets
+        var several = by_person.size() > 1 && List.copyOf(by_person.values()).get(by_person.size() - 2).size() > 1;
+        return "Gate " + gate + ", " + GateNames.of(gate).name() + ", is activated by " + listed(groups, "by ").replace(" and by ", several ? ", and by " : " and by ") + ".";
+    }
+
+    private static String channelName(Analysis.NamedChannel channel) {
+        return channel.name() + " (" + channel.key() + ")";
+    }
+
+    private static String listed(List<String> each) {
+        return listed(each, "");
+    }
+
+    // with a word before each item after the first, "by A, by B and by C"
+    private static String listed(List<String> each, String before) {
+        return each.size() == 1 ? each.getFirst() :
+            String.join(", " + before, each.subList(0, each.size() - 1)) + " and " + before + each.getLast();
+    }
+
+    // a person of a connection within a sentence, 1 or 2, at its start or not, "the first person" when they have no name or
+    // when both have the same one
+    private String called(int person, boolean start) {
+        var named = person == 1 ? firstPerson() : secondPerson();
+        if (hasName(person == 1 ? name : secondName) && !firstPerson().equals(secondPerson())) {
+            return named;
+        }
+        return (start ? "The " : "the ") + (person == 1 ? "first" : "second") + " person";
     }
 
     // a person in a connection chart, summed up as in the row below the chart
@@ -300,10 +525,10 @@ public class WheelExplore extends WheelImage {
                 var triangles = fixed.isExaltedOnlyByOther() || fixed.isInDetrimentOnlyByOther() ? "Outlined triangles" : "Exaltation and detriment";
                 ExplorePanel.more(t, More.of(context_, site, LearnTopic.CHART, triangles, triangles + " in Learn"));
             }
-            addItem(t, activation(row.number(), position.planet()), gateRelated(gate), row.name().isBlank() ? null : row.name(), planetName(position.planet()),
+            addItem(t, activation(row.number(), position.planet()), gateRelated(gate), row.label(), planetName(position.planet()),
                 gate + "." + line + triangles(fixed) + " " + GateNames.of(gate).name());
         }
-        endSectionIntroducedBy(t, row.name() + " planets", row.introductions());
+        endSectionIntroducedBy(t, row.label() + " planets", row.introductions());
     }
 
     // the theme of a planet, which its section of the Learn page of the planets describes further, all of it for
@@ -605,12 +830,12 @@ public class WheelExplore extends WheelImage {
 
     // the row numbers are the ones the wheel gives the rows, named after the row so that the card
     // of a tap says which one it is
-    private void addRow(List<Position> positions, int number, String name, List<String> introductions) {
-        addRow(new Row(positions, number, name, introductions, false));
+    private void addRow(List<Position> positions, int number, int person, String name, String side, List<String> introductions) {
+        addRow(new Row(positions, number, person, name, side, introductions, false));
     }
 
     private void addTransitRow(List<Position> positions) {
-        addRow(new Row(positions, 1, "Transit", List.of("about.planets", "transit.planet"), true));
+        addRow(new Row(positions, 1, 0, null, "Transit", List.of("about.planets", "transit.planet"), true));
     }
 
     private void addRow(Row row) {

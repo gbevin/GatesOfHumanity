@@ -108,6 +108,7 @@ public class Learn implements Element {
                 for (var line = 1; line <= 6; ++line) {
                     section(t, "Line " + line + " of a gate", "gate.line." + line);
                 }
+                section(t, "Gates that aren't activated", "about.gates.open");
             }
             case TYPES -> {
                 introduction(t, "about.type");
@@ -146,12 +147,17 @@ public class Learn implements Element {
                     startSection(t);
                     labeled(t, "Defined", Descriptions.of("center." + center.name() + ".defined"));
                     labeled(t, "Open", Descriptions.of("center." + center.name() + ".open"));
+                    labeled(t, "Defined by the transits", Descriptions.of("center." + center.name() + ".transit.defined"));
+                    labeled(t, "Left open by the transits", Descriptions.of("center." + center.name() + ".transit.open"));
+                    labeled(t, "Defined in a connection", Descriptions.of("center." + center.name() + ".connection.defined"));
+                    labeled(t, "Open in a connection", Descriptions.of("center." + center.name() + ".connection.open"));
                     endSection(t, centerName(center));
                 }
             }
             case CHANNELS -> {
                 introduction(t, "about.channels");
                 section(t, "Circuits", "about.circuits");
+                section(t, "Channels with one gate", "about.channels.hanging");
                 for (var circuit : Circuit.values()) {
                     startSection(t);
                     paragraph(t, Descriptions.of("circuit." + circuit.name()));

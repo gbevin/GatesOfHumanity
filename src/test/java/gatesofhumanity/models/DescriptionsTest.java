@@ -32,6 +32,10 @@ public class DescriptionsTest {
         for (var center : Center.values()) {
             keys.add("center." + center.name() + ".defined");
             keys.add("center." + center.name() + ".open");
+            for (var chart : new String[]{"transit", "connection"}) {
+                keys.add("center." + center.name() + "." + chart + ".defined");
+                keys.add("center." + center.name() + "." + chart + ".open");
+            }
         }
         for (var kind : Variables.Kind.values()) {
             keys.add("variable." + kind.name());
@@ -73,7 +77,7 @@ public class DescriptionsTest {
                 keys.add("planet." + planet.name() + ".more");
             }
         }
-        keys.add("about.gates");
+        keys.addAll(List.of("about.gates", "about.gates.open", "about.channels.hanging"));
         for (var line = 1; line <= 6; ++line) {
             keys.add("gate.line." + line);
         }

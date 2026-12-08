@@ -1086,7 +1086,7 @@ function explorePart(event) {
             }
         }
         // in the order of the panel, rather than the order the symbols are drawn in
-        items.sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
+        inPanelOrder(items);
     }
     if (items.length === 0) {
         const point = viewed ? viewedSpot(chart_view, event.clientX, event.clientY, Number(svg.getAttribute('viewBox').split(/\s+/)[2])) :
@@ -1098,7 +1098,8 @@ function explorePart(event) {
 
 /**
  * The items of the panel that a tapped part names, the ones of the same kind as the first that
- * the panel has, such as all the planets in a gate or all the defined channels along a line.
+ * the panel has, such as all the planets in a gate or all the channels along a line, in the
+ * order of the panel, where the defined channels come before the ones with a single gate.
  * The parts after them are what's shown when the panel has none of those.
  */
 function exploreItems(parts) {
@@ -1112,7 +1113,11 @@ function exploreItems(parts) {
             items.push(item);
         }
     }
-    return items;
+    return inPanelOrder(items);
+}
+
+function inPanelOrder(items) {
+    return items.sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
 }
 
 function isPlanet(item) {

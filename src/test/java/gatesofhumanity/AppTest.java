@@ -543,7 +543,8 @@ public class AppTest {
             assertTrue(svg.contains("data-explore=\"activation.2.MOON wheel.gates\""), svg);
             assertFalse(Pattern.compile("data-explore=\"[^\"]*CHIRON[^\"]*wheel\\.gates\"").matcher(svg).find(), svg);
             assertTrue(svg.contains("data-explore=\"activation.1.SUN wheel.planets\""), svg);
-            assertTrue(svg.contains("data-explore=\"wheel.gates\""), svg);
+            // a gate without planets opens itself
+            assertTrue(svg.contains("data-explore=\"gate.2 wheel.gates\""), svg);
 
             // in a birth transit chart the transits are the first row, the birth the third and fourth
             svg = m.doRequest("/wheel/image/birth-transit/195502241915/5391959/202403011000/2643743").getText();
@@ -913,7 +914,7 @@ public class AppTest {
             var late = m.doRequest("/wheel/explore/birth/195502242355/5391959").getText();
             assertTrue(card(late, "birthtime.TYPE").contains(" from 8:55 PM to February 25, 2:55 AM."), card(late, "birthtime.TYPE"));
             // the planets of the Personality and of the Design, Chiron among them
-            var planets = exploreItems(html).subList(27, exploreItems(html).size());
+            var planets = exploreItems(html).stream().filter(item -> item.startsWith("Personality ") || item.startsWith("Design ")).toList();
             assertEquals(28, planets.size(), planets.toString());
             assertEquals("Personality Sun: 55.6 Spirit", planets.getFirst());
             assertEquals("Design Sun: 9.3&#9660; Focus", planets.get(14));
@@ -953,8 +954,9 @@ public class AppTest {
             assertTrue(html.contains("<h3>Channels</h3>"), html);
             // what a part is in general, before what it is in this chart
             assertTrue(html.indexOf("The Type comes from") < html.indexOf("Generators have a defined Sacral"), html);
-            // Overview, Centers, Channels, Variables, Birth time, the planets in general and the Personality, and the Design
-            assertEquals(8, html.split("<p class=\"explore-section-intro\">").length - 1);
+            // Overview, Centers, Channels, Variables, Birth time, the channels with one gate, the gates that aren't activated,
+            // the planets in general and the Personality, and the Design
+            assertEquals(10, html.split("<p class=\"explore-section-intro\">").length - 1);
 
             // the birth chart of a birth transit chart, once it has one
             var birth_transit = exploreItems(m.doRequest("/wheel/explore/birth-transit/195502241915/5391959/202403011000/2643743").getText());
@@ -983,9 +985,12 @@ public class AppTest {
             assertEquals(List.of("Saturn Return: November 28, 1984, age 29", "Uranus Opposition: February 14, 1994, age 38", "Chiron Return: March 30, 2005, age 50"),
                 birth_transit.subList(19 + 1 + 5 + 13, 19 + 1 + 5 + 13 + 3));
             // the transits are the first row of planets, then the Personality and the Design of the birth
-            assertEquals(19 + 1 + 5 + 13 + 3 + 3 * 14, birth_transit.size(), birth_transit.toString());
-            assertEquals("Personality Sun: 55.6 Spirit", birth_transit.get(19 + 1 + 5 + 13 + 3 + 14));
-            assertEquals("Transit Sun: 37.6 Friendship", birth_transit.get(19 + 1 + 5 + 13 + 3));
+            // after the channels with one gate and the gates that aren't activated, with the transits
+            var transit_sun = birth_transit.indexOf("Transit Sun: 37.6 Friendship");
+            assertTrue(birth_transit.subList(19 + 1 + 5 + 13 + 3, transit_sun).stream().allMatch(item -> item.endsWith(" only") || item.endsWith(": Not activated")), birth_transit.toString());
+            assertTrue(birth_transit.contains("10-34 Exploration: Gate 10 only") && !birth_transit.contains("Gate 37, Friendship: Not activated"), birth_transit.toString());
+            assertEquals(transit_sun + 3 * 14, birth_transit.size(), birth_transit.toString());
+            assertEquals("Personality Sun: 55.6 Spirit", birth_transit.get(transit_sun + 14));
             // the wheel of a birth transit chart only shows the transits once the birth chart is known
             assertEquals("", m.doRequest("/wheel/explore/birth-transit").getText());
             // the image explains the errors
@@ -1183,6 +1188,134 @@ public class AppTest {
                 assertTrue(html.contains("<span class=\"explore-label\">" + (range.startsWith("d/") ? "Hours" : "Days") + "</span>"), html);
             }
             assertEquals("", m.doRequest("/range/explore/219912011200/2643743").getText());
+        }
+    }
+
+    @Test
+    void theCardsOfCentersChannelsAndGatesSayWhatTheChartShows() {
+        try (var m = new MockConversation(new AppSite())) {
+            // a center names the channels that define it and the planets in its gates
+            var birth = m.doRequest("/wheel/explore/birth/195502241915/5391959").getText();
+            assertTrue(card(birth, "center.SACRAL").contains(Descriptions.of("center.SACRAL.defined") + " It's defined by the channel of Concentration (9-52). " +
+                "Gate 3, Ordering, is activated by the Personality Mars. Gate 9, Focus, is activated by the Design Sun. " +
+                "Gate 29, Perseverance, is activated by the Personality Pluto and the Design Pluto."), card(birth, "center.SACRAL"));
+            assertTrue(card(birth, "center.HEAD").contains(Descriptions.of("center.HEAD.open") + " Gate 61, Mystery, is activated by the Personality Venus. It doesn't complete a channel."),
+                card(birth, "center.HEAD"));
+            // a channel with one gate says which one, a gate without planets says what it is
+            var items = exploreItems(birth);
+            assertTrue(items.containsAll(List.of("1-8 Inspiration: Gate 1 only", "Gate 2, the Direction of the Self: Not activated")), items.toString());
+            assertTrue(card(birth, "channel.1-8").contains("Gate 1, Self-Expression, is activated by the Design Venus and the Design Saturn. " +
+                "Gate 8, Contribution, isn't activated, so the channel isn't defined. It connects the G Center and the Throat. " + Descriptions.of("channel.1-8")), card(birth, "channel.1-8"));
+            assertTrue(card(birth, "gate.2").contains("No planet of this chart activates gate 2. Gate 2, the Direction of the Self, is hexagram 2"), card(birth, "gate.2"));
+            assertFalse(birth.contains("data-part=\"gate.55\""), birth);
+            // a defined channel has one card, the one of its own
+            assertEquals(1, birth.split("data-part=\"channel.9-52\"").length - 1, items.toString());
+
+            // the transits define centers for everyone
+            var transit = m.doRequest("/wheel/explore/202403011000/2643743").getText();
+            assertTrue(exploreItems(transit).containsAll(List.of("Solar Plexus: Defined", "Head: Open")), exploreItems(transit).toString());
+            assertTrue(card(transit, "center.SOLAR").contains(Descriptions.of("center.SOLAR.transit.defined") + " It's defined by the channel of Community (37-40). " +
+                "Gate 36, Crisis, is activated by the transit Neptune. Gate 37, Friendship, is activated by the transit Sun and the transit Saturn."), card(transit, "center.SOLAR"));
+            assertTrue(card(transit, "center.HEAD").contains(Descriptions.of("center.HEAD.transit.open")), card(transit, "center.HEAD"));
+
+            // two people each have a center or not, or define it together
+            var names = new MockRequest().parameter("name", "Steve Wozniak").parameter("secondName", "Steve Jobs");
+            var connection = m.doRequest("/wheel/explore/connection/195502241915/5391959/195008110945/5391959", names).getText();
+            assertTrue(exploreItems(connection).containsAll(List.of("Sacral: Defined by Steve Jobs", "Ajna: Defined by both", "G Center: Defined together", "Heart: Open")),
+                exploreItems(connection).toString());
+            assertTrue(card(connection, "center.SACRAL").contains("Steve Jobs has the Sacral defined and Steve Wozniak has it open, so Steve Wozniak takes in and amplifies " +
+                "the energy of Steve Jobs there while they're together. " + Descriptions.of("center.SACRAL.connection.defined")), card(connection, "center.SACRAL"));
+            assertTrue(card(connection, "center.AJNA").contains("Steve Wozniak and Steve Jobs both have the Ajna defined, so neither takes in the energy of the other there."),
+                card(connection, "center.AJNA"));
+            assertTrue(card(connection, "center.G").contains("Neither Steve Wozniak nor Steve Jobs has the G Center defined alone, but together they complete a channel that defines it."),
+                card(connection, "center.G"));
+            assertTrue(card(connection, "center.HEART").contains("Neither Steve Wozniak nor Steve Jobs has the Heart defined, and they don't define it together. " +
+                Descriptions.of("center.HEART.connection.open") + " None of its gates are activated."), card(connection, "center.HEART"));
+            // each person is named once for the planets they have in a gate
+            assertTrue(card(connection, "center.AJNA").contains("Gate 17, Opinion, is activated by the Design North Node and the Design Venus of Steve Wozniak, " +
+                "and by the Personality Moon of Steve Jobs."), card(connection, "center.AJNA"));
+
+            // the transits can define a center that neither person does
+            var connection_transit = m.doRequest("/wheel/explore/connection-transit/195502241915/5391959/195008110945/5391959/202403011000/2643743", names).getText();
+            assertTrue(exploreItems(connection_transit).contains("Heart: Defined now"), exploreItems(connection_transit).toString());
+            assertTrue(card(connection_transit, "center.HEART").contains("but the transits define it on their own for as long as they last. " + Descriptions.of("center.HEART.transit.defined")),
+                card(connection_transit, "center.HEART"));
+
+            // a group of several planets is kept apart from the next one
+            assertTrue(card(connection_transit, "center.SPLEEN").contains("Gate 50, Values, is activated by the Personality Neptune and the Design Neptune of Steve Wozniak, " +
+                "and by the Personality Mars of Steve Jobs."), card(connection_transit, "center.SPLEEN"));
+            // in a birth transit chart too, the transits define a center on their own, or with the gates of the birth chart
+            var birth_transit = m.doRequest("/wheel/explore/birth-transit/195502241915/5391959/202403011000/2643743").getText();
+            assertTrue(card(birth_transit, "center.HEART").contains("Defined now The birth chart has the Heart open, and the transits define it on their own for as long as they last. " +
+                Descriptions.of("center.HEART.transit.defined") + " " + Descriptions.of("center.HEART.open") + " It's defined by the channel of Community (37-40)."), card(birth_transit, "center.HEART"));
+            assertTrue(card(birth_transit, "center.HEAD").contains("Defined now " + Descriptions.of("about.transits.center") + " " + Descriptions.of("center.HEAD.open")),
+                card(birth_transit, "center.HEAD"));
+            // the transits and both people in one gate
+            assertTrue(card(connection_transit, "center.G").contains("Gate 13, the Listener, is activated by the transit Venus, by the Personality Mercury of Steve Wozniak " +
+                "and by the Personality Earth of Steve Jobs."), card(connection_transit, "center.G"));
+
+            // until the second person is known, the centers are the first one's, and nobody else is named
+            var one = m.doRequest("/wheel/explore/connection/195502241915/5391959").getText();
+            assertTrue(exploreItems(one).contains("Sacral: Defined"), exploreItems(one).toString());
+            assertEquals(1, one.split("data-part=\"centers\"").length - 1, one);
+            assertTrue(card(one, "center.SACRAL").contains("Gate 3, Ordering, is activated by the Personality Mars. Gate 9"), card(one, "center.SACRAL"));
+
+            // people without a name are called that within a sentence
+            var unnamed = m.doRequest("/wheel/explore/connection/195502241915/5391959/195008110945/5391959").getText();
+            assertTrue(card(unnamed, "center.HEAD").contains("The first person has the Head defined and the second person has it open, so the second person takes in and " +
+                "amplifies the energy of the first person there"), card(unnamed, "center.HEAD"));
+            assertTrue(card(unnamed, "center.AJNA").contains("the Design Venus of the first person, and by the Personality Moon of the second person."), card(unnamed, "center.AJNA"));
+            // and two people of the same name are still two
+            var same = m.doRequest("/wheel/explore/connection/195502241915/5391959/195008110945/5391959", new MockRequest().parameter("name", "Alex").parameter("secondName", "Alex")).getText();
+            assertTrue(card(same, "center.AJNA").contains("the Design Venus of the first person, and by the Personality Moon of the second person."), card(same, "center.AJNA"));
+            assertTrue(card(same, "center.SACRAL").contains("The second person has the Sacral defined and the first person has it open"), card(same, "center.SACRAL"));
+
+            // the transits can also define a center by completing a channel with a gate of the people, it's open in the connection itself
+            var completed = m.doRequest("/wheel/explore/connection-transit/199003031200/5391959/197207071200/5391959/202406011000/2643743").getText();
+            assertTrue(exploreItems(completed).contains("Root: Defined now"), exploreItems(completed).toString());
+            assertTrue(card(completed, "center.ROOT").contains("but the planets of the moment complete a channel with their gates that defines it for as long as the transits last. " +
+                Descriptions.of("center.ROOT.connection.open")), card(completed, "center.ROOT"));
+            assertTrue(exploreItems(m.doRequest("/wheel/explore/202406011000/2643743").getText()).contains("Root: Open"));
+
+            // Chiron is drawn in a gate that it doesn't activate
+            var chiron = m.doRequest("/wheel/explore/202401011000/2643743").getText();
+            assertTrue(card(chiron, "gate.51").contains("No planet of this chart activates gate 51. Chiron is in it, but Chiron doesn't activate gates."), card(chiron, "gate.51"));
+            assertTrue(related(chiron).get("gate.51").contains("activation.1.CHIRON"), related(chiron).get("gate.51"));
+        }
+    }
+
+    @Test
+    void everyPartThatATapNamesHasOneCard() {
+        try (var m = new MockConversation(new AppSite())) {
+            for (var path : List.of("/birth/195502241915/5391959", "/202403011000/2643743", "/birth-transit/195502241915/5391959/202403011000/2643743",
+                                    "/connection/195502241915/5391959", "/connection/195502241915/5391959/195008110945/5391959",
+                                    "/connection-transit/195502241915/5391959/195008110945/5391959/202403011000/2643743")) {
+                var explore = m.doRequest("/wheel/explore" + path).getText();
+                var parts = Pattern.compile("<details data-part=\"([^\"]+)\"").matcher(explore).results().map(r -> r.group(1)).toList();
+                assertEquals(parts.size(), new HashSet<>(parts).size(), path);
+                // every gate, center and channel of the drawing has a card, the gates without planets their own
+                var svg = m.doRequest("/wheel/image" + path).getText();
+                var named = Pattern.compile("data-explore=\"([^\"]+)\"").matcher(svg).results().flatMap(r -> Arrays.stream(r.group(1).split(" ")))
+                    .filter(part -> part.matches("(gate|center|channel)\\..+")).collect(Collectors.toSet());
+                for (var gate = 1; gate <= 64; ++gate) {
+                    assertTrue(svg.contains("data-explore=\"gate." + gate + " wheel.gates\"") == parts.contains("gate." + gate), path + " gate " + gate);
+                }
+                for (var part : named) {
+                    if (part.startsWith("gate.") || part.startsWith("center.")) {
+                        assertTrue(parts.contains(part), path + " " + part);
+                    }
+                }
+                // a channel has a card when one of the gates that the chart activates is at one of its ends
+                var activated = new HashSet<Integer>();
+                for (var gate = 1; gate <= 64; ++gate) {
+                    if (!svg.contains("data-explore=\"gate." + gate + " wheel.gates\"")) {
+                        activated.add(gate);
+                    }
+                }
+                var expected = Analysis.allChannels().stream().filter(channel -> activated.contains(channel.gate1()) || activated.contains(channel.gate2()))
+                    .map(channel -> "channel." + channel.key()).collect(Collectors.toSet());
+                assertEquals(expected, parts.stream().filter(part -> part.startsWith("channel.")).collect(Collectors.toSet()), path);
+            }
         }
     }
 

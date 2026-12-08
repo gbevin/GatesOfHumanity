@@ -260,6 +260,14 @@ public class WheelVolumeTest {
                         assertNull(ray, chart + " gate " + gate);
                     }
                 }
+                // a tap on a gate opens what a tap on the drawing does, the gate itself when no planet is in it
+                var hits = drawing.select("path.explore-hit[data-explore$=wheel.gates]");
+                assertEquals(64, hits.size(), chart);
+                for (var hit : hits) {
+                    var gate = gateAt(turned(hit));
+                    assertEquals(hit.attr("data-explore"), shapes.get("wheel." + gate).getString("part"), chart + " gate " + gate);
+                }
+                assertTrue(hits.stream().anyMatch(hit -> hit.attr("data-explore").startsWith("gate.")), chart);
 
                 // the planets that the drawing has on the wheel, where it has them, in the color of the first side
                 var planets = drawing.select("g[data-explore$=wheel.planets]");

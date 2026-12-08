@@ -2238,9 +2238,14 @@ public class MainTest {
     }
 
     // panel items as the card reads them, by the label of their summary
+    // the items are in the panel in the order they're made, unless they're given one
     private static final String ITEMS = """
-        var item = (part, label) => ({
+        var Node = {DOCUMENT_POSITION_FOLLOWING: 4};
+        var made = 0;
+        var item = (part, label, order = ++made) => ({
             dataset: {part: part},
+            order: order,
+            compareDocumentPosition: other => other.order > order ? 4 : 2,
             querySelector: selector => selector === 'summary' ? {innerHTML: '<span class="explore-label">' + label + '</span>'} : {textContent: label},
             querySelectorAll: () => [{outerHTML: '<p>' + label + ' text</p>'}]
         });
@@ -2314,6 +2319,12 @@ public class MainTest {
             eval("exploreItems('channel.10-20 channel.10-34 channel.10-57 channels').map(i => i.dataset.part).join(' ')"));
         // the general description only when the panel has none of the parts
         assertEquals("wheel.gates", eval("exploreItems('activation.2.SUN wheel.gates').map(i => i.dataset.part).join(' ')"));
+        // a defined channel comes before one with a single gate, as in the panel, whatever order the drawing names them in
+        eval("""
+            explained = {'channel.10-20': item('channel.10-20', '10-20 Awakening', 9), 'channel.10-57': item('channel.10-57', '10-57 Perfected Form', 1)};
+            """);
+        assertEquals("channel.10-57 channel.10-20",
+            eval("exploreItems('channel.10-20 channel.10-34 channel.10-57 channels').map(i => i.dataset.part).join(' ')"));
     }
 
     @Test
@@ -2359,11 +2370,7 @@ public class MainTest {
 
     // a tap on the drawn chart, over the parts that the point has under it, topmost first
     private static final String TAP = ITEMS + """
-        var Node = {DOCUMENT_POSITION_FOLLOWING: 4};
-        var ordered = (part, label, order) => Object.assign(item(part, label), {
-            order: order,
-            compareDocumentPosition: other => other.order > order ? 4 : 2
-        });
+        var ordered = (part, label, order) => item(part, label, order);
         var tagged = parts => ({dataset: {explore: parts}, closest: function () { return this; }});
         var svg = {contains: () => true, getScreenCTM: () => ({inverse: () => null})};
         elements['svg-image'].querySelector = () => svg;
