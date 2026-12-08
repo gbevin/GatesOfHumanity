@@ -1,6 +1,6 @@
 # Google Play listing
 
-For the Play Console, from what the Android app does in version 1.0.1, build 56. Everything it says was checked against the app. The text is the one of the App Store with what Android does in its own way: the widgets on the home screen, no Lock Screen, no watch, and the people kept on the phone alone.
+For the Play Console, from what the Android app does in version 1.1.0, build 57. Everything it says was checked against the app. The text is the one of the App Store with what Android does in its own way: the widgets on the home screen, no Lock Screen, no watch, and the people kept on the phone alone.
 
 Every value to paste is in a block of its own, under the name of its field in the Play Console, so that it's copied whole. `ios/Store/listing_page.py OUT.html android/Store/PlayStoreListing.md "Play Console"` checks the limits and makes a page of this file with a button that copies each value.
 
@@ -230,7 +230,7 @@ The descriptions say what the parts of a chart mean within Human Design, without
 
 ## Release
 
-Under Test and release. The bundle is `android/build/Gates.aab`, which `android/build.sh bundle` makes, version 1.0.1, build 56.
+Under Test and release. The bundle is `android/build/Gates.aab`, which `android/build.sh bundle` makes, version 1.1.0, build 57.
 
 ### Play App Signing
 
@@ -247,7 +247,7 @@ The APK that uwyn.com publishes is signed with the upload key, so Android won't 
 Limit: 50
 
 ```
-1.0.1 (56)
+1.1.0 (57)
 ```
 
 ### Release notes
@@ -256,7 +256,10 @@ Limit: 500
 
 ```
 <en-US>
-The first version of Gates of Humanity on Google Play.
+• Added a description of every center to the transit and connection charts, which says whether the transits or the people define it and what that means.
+• Every center now also lists the channels that define it and the planets in its gates.
+• Added descriptions of the channels with only one gate activated and of the gates that no planet is in.
+• Fixed the list of cities, which covered the field you type in instead of opening below it.
 </en-US>
 ```
 
