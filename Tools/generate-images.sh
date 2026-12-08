@@ -20,10 +20,13 @@ trap 'rm -rf "$work"' EXIT
 # a connection chart of two fixed moments, which lights every center and draws the channels in both
 # people's colors, so the image only changes when the chart drawing does
 wheel="http://localhost:$port/wheel/image/connection/199604050800/2643743/199807191300/2643743"
-sed "s|WHEEL_URL|$wheel|" Tools/images/og-image.html > "$work/og-image.html"
+# Chrome won't load a localhost image into a file:// page, so the wheel sits beside the page
+curl -sf -o "$work/wheel.svg" "$wheel"
+sed "s|WHEEL_URL|wheel.svg|" Tools/images/og-image.html > "$work/og-image.html"
 
 render() {
     "$chrome" --headless=new --disable-gpu --hide-scrollbars --allow-file-access-from-files \
+        --user-data-dir="$work/profile" \
         --force-device-scale-factor=1 --window-size="$2" --virtual-time-budget=5000 \
         --screenshot="$root/$3/$1.png" "file://$work/$1.html" >/dev/null 2>&1
 }
